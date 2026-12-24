@@ -140,7 +140,7 @@ function draw(cv,W,H){
   if(img.bg)cover(c,img.bg,w,h);else{const g=c.createRadialGradient(w/2,h,0,w/2,h,h);g.addColorStop(0,"#474b50");g.addColorStop(1,"#141618");c.fillStyle=g;c.fillRect(0,0,w,h)}
   const sh=c.createLinearGradient(0,h-(wide?290:500),0,h);sh.addColorStop(0,"rgba(0,0,0,0)");sh.addColorStop(.5,"rgba(0,0,0,.65)");sh.addColorStop(1,"rgba(0,0,0,.88)");
   c.fillStyle=sh;c.fillRect(0,0,w,h);
-  text(c,"Simulación · datos no reales",w-16,22,12,"#c4c8cc","right");
+  text(c,"by Furrylink",w-16,22,12,"#c4c8cc","right");
   const py=h-212,top=82,bottom=wide?py-10:py-222,ah=bottom-top,aw=w-24;
   const im=img.svg,rh=ah*v.size/100,rw=rh*(im?im.width/im.height:.22),t=S.tilt*Math.PI/180;
   const bw=Math.abs(rw*Math.cos(t))+Math.abs(rh*Math.sin(t)),bh=Math.abs(rw*Math.sin(t))+Math.abs(rh*Math.cos(t)),f=Math.min(1,aw/bw,ah/bh);
