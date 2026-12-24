@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Falcon 9 · Mission Telemetry (simulador)</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#050a12;color:#eef7ff;font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+header,.bar,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header{padding:12px;justify-content:space-between;border-bottom:1px solid #223c55}
+main{max-width:1280px;margin:auto;padding:12px}
+h2{font-size:14px;color:#65d7ff;margin:0 0 8px}
+button,input,select,.file{font:inherit;color:inherit;background:#101e2d;border:1px solid #2b4a66;border-radius:8px;padding:8px;max-width:100%}
+button,.file{cursor:pointer}button:hover,.file:hover,:focus-visible{border-color:#65d7ff}
+.file input{display:none}input[type=range]{width:100%;padding:0;accent-color:#65d7ff}
+canvas{display:block;max-width:100%;max-height:78vh;margin:auto;border:1px solid #223c55;border-radius:8px}
+#editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-top:12px}
+section.card{background:#0b1522;border:1px solid #223c55;border-radius:12px;padding:12px}
+label.f{display:block;margin:8px 0;color:#b7cbdd}label.f>input,label.f>select{display:block;width:100%;margin-top:4px}
+.ev{display:grid;grid-template-columns:1fr 80px 40px;gap:4px;margin-bottom:10px}.ev input{width:100%}.ev input[type=range]{grid-column:1/-1}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#12344a;padding:10px 16px;border-radius:8px}#toast:empty{display:none}
+body.full header,body.full #editor,body.full h2{display:none}
+body.full main{max-width:none;height:100dvh;display:flex;flex-direction:column;justify-content:center}
+body.full canvas{max-height:calc(100dvh - 70px)}
+#back{display:none}body.full #back{display:block;margin:8px auto}
+
+body{background:#000;color:#fff;min-height:100vh}
+body::before,body::after{content:"";position:fixed;z-index:-1;width:65vmax;height:65vmax;border-radius:42% 58% 63% 37%;background:radial-gradient(circle at 35% 35%,#8a8a8a,#222 45%,transparent 70%);filter:blur(50px);opacity:.6;animation:flow 22s ease-in-out infinite alternate}
+body::before{top:-20vmax;left:-20vmax}body::after{right:-25vmax;bottom:-25vmax;animation-delay:-11s}
+@keyframes flow{to{transform:translate(12vw,9vh) rotate(90deg) scale(1.15);border-radius:60% 40% 35% 65%}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+header{border:0}h2,strong{color:#fff}
+section.card,dialog,#toast{background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.18);border-radius:28px;box-shadow:inset 0 1px 1px rgba(255,255,255,.45),0 12px 35px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
+button,input,select,.file{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);border-radius:999px;box-shadow:inset 0 1px 1px rgba(255,255,255,.25);transition:background .25s,transform .15s}
+button:hover,.file:hover{background:rgba(255,255,255,.18);border-color:#fff}button:active,.file:active{transform:scale(.96)}
+select option{background:#111}input[type=range]{accent-color:#fff;box-shadow:none}
+canvas{border-color:rgba(255,255,255,.2);border-radius:22px}
+dialog{color:#fff;max-width:92vw;background-color:#111}dialog::backdrop{background:rgba(0,0,0,.7)}dialog img{max-width:100%;max-height:50vh;margin-bottom:8px}
+dialog img[hidden]{display:none}a.file{text-decoration:none}
+.motors{position:relative;width:100%;max-width:300px;aspect-ratio:1;margin:0 auto 8px}
+.motors button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;font-size:10px;min-width:0}
+.motors button:active{transform:translate(-50%,-50%) scale(.9)}
+.motors button[aria-pressed=true]{background:#fff;color:#000}
+#tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;z-index:5;padding:10px 0;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#tabs button{flex:1 0 auto}#tabs button[aria-pressed=true]{background:#fff;color:#000}
+#editor{grid-template-columns:minmax(0,640px);justify-content:center;margin-top:0}#editor>[hidden]{display:none}
+body.full #tabs{display:none}
+</style></head><body>
+<header><strong>Falcon 9 · Simulador visual (sin conexión con SpaceX)</strong>
+<div class="row">
+<label class="file">Fondo<input id="bgFile" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
+<label class="file">Cohete SVG/PNG<input id="svgFile" type="file" accept=".svg,.png"></label>
+<label class="file">Importar JSON<input id="jsonFile" type="file" accept=".json,application/json"></label>
+<button id="save">Guardar proyecto</button></div></header>
+<main><h2>LIVE PREVIEW</h2><canvas id="view"></canvas><button id="back">Volver a editar</button>
+<nav id="tabs" aria-label="Apartados"></nav><div id="editor"></div></main><div id="toast" role="status"></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const M={traj:["TRAYECTORIA","",1],alt:["ALTITUD","km",600],speed:["VELOCIDAD","km/h",30000],fuel:["COMBUSTIBLE","%",100],engines:["MOTORES","encendidos",33],thrust:["EMPUJE","%",100],accel:["ACELERACIÓN","g",6]};
+const EV=()=>[["LIFTOFF",0,"T+00:00"],["MAX-Q",18,"T+01:10"],["MECO",43,"T+02:30"],["STAGE SEP",49,"T+02:40"],["SECO-1",82,"T+08:20"]].map(([name,p,time])=>({name,p,time}));
+const stage=(name,metrics,engines,fuel,burn,alt,speed,thrust,accel)=>({name,metrics,engines,mask:Array(33).fill(true),pattern:"octaweb",fuel,burn,auto:false,values:{alt,speed,thrust,accel}});
+const defaults=()=>({mission:"STARLINK MISSION",time:600,progress:30,events:EV(),
+stages:[stage("ETAPA 1",["speed","alt"],9,82,1.5,68,5200,85,2.1),stage("ETAPA 2",["alt","speed"],1,76,1,170,27169,72,2.4)],
+tilt:0,visual:{aspect:"16:9",fit:"cover",bgX:50,bgY:50,rx:50,ry:50,size:85,accent:"#ffffff",bg:null,svg:null}});
+let S=defaults(),img={bg:null,svg:null},pending=false;
+
+/* ---------- Dibujo: la vista previa y la exportación usan la misma función ---------- */
+const clock=s=>[s/3600,s/60%60,s%60].map(n=>String(Math.floor(n)).padStart(2,"0")).join(":");
+function text(c,t,x,y,size,color="#eef7ff",align="center",max){c.font=`600 ${size}px "Segoe UI",system-ui,sans-serif`;c.fillStyle=color;c.textAlign=align;c.textBaseline="middle";c.fillText(t,x,y,max)}
+function dot(c,x,y,r,fill,stroke){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=1.5;c.stroke()}}
+const litOf=s=>s.fuel>0?s.mask.slice(0,s.engines).filter(Boolean).length:0;
+
+/* Posiciones de motores en un círculo de radio 1 */
+function layout(n,type){
+  const ring=(k,r,off=0)=>Array.from({length:k},(_,i)=>{const a=i/k*2*Math.PI-Math.PI/2+off;return[r*Math.cos(a),r*Math.sin(a)]});
+  if(n===1)return[[0,0]];
+  if(type==="grid"){const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),step=1.4/Math.max(cols-1,rows-1,1),out=[];
+    for(let r=0,left=n;r<rows;r++){const k=Math.ceil(left/(rows-r));left-=k;for(let i=0;i<k;i++)out.push([(i-(k-1)/2)*step,(r-(rows-1)/2)*step])}return out}
+  if(type==="octaweb")return n<=9?[[0,0],...ring(n-1,.75)]:[[0,0],...ring(8,.5),...ring(n-9,1,.13)];
+  const counts=[1];for(let left=n-1,cap=6;left>0;cap+=6){const k=Math.min(cap,left);counts.push(k);left-=k}
+  return counts.flatMap((k,i)=>i?ring(k,i/(counts.length-1),i*.2):[[0,0]]);
+}
+function engines(c,s,x,y,R){
+  const p=layout(s.engines,s.pattern);let min=1;
+  p.forEach((a,i)=>p.slice(i+1).forEach(b=>min=Math.min(min,Math.hypot(a[0]-b[0],a[1]-b[1]))));
+  const r=Math.min(R*.22,R*.8*min*.44),on=i=>s.fuel>0&&s.mask[i];
+  p.forEach(([px,py],i)=>dot(c,x+px*(R-r),y+py*(R-r),r,on(i)?"#fff":"rgba(255,255,255,.08)",on(i)?null:"#777"));
+}
+function arc(c,x,y,r,frac){
+  const a=.75*Math.PI,len=1.5*Math.PI;c.lineWidth=3.5;
+  c.strokeStyle="rgba(255,255,255,.22)";c.beginPath();c.arc(x,y,r,a,a+len);c.stroke();
+  if(frac>0){c.strokeStyle=S.visual.accent;c.beginPath();c.arc(x,y,r,a,a+len*Math.min(1,frac));c.stroke()}
+}
+function gauge(c,s,key,x,y,r){
+  const [label,unit,max]=M[key],lit=litOf(s);
+  let v=key==="fuel"?s.fuel:key==="engines"?lit:s.values[key];if(key==="thrust"&&!lit)v=0;
+  const g=c.createLinearGradient(x,y-r,x,y+r);g.addColorStop(0,"rgba(255,255,255,.20)");g.addColorStop(.45,"rgba(255,255,255,.04)");g.addColorStop(1,"rgba(255,255,255,.10)");
+  dot(c,x,y,r-5,g,"rgba(255,255,255,.16)");
+  arc(c,x,y,r,v/(key==="engines"?s.engines:max));
+  if(key==="traj"){
+    text(c,label,x,y-r+17,9,"#ccc");c.save();c.translate(x,y+3);c.rotate(S.tilt*Math.PI/180);
+    const im=img.svg;
+    if(im){const k=58/Math.hypot(im.width,im.height);c.drawImage(im,-im.width*k/2,-im.height*k/2,im.width*k,im.height*k)}
+    else{c.beginPath();c.moveTo(0,-25);c.lineTo(12,18);c.lineTo(0,10);c.lineTo(-12,18);c.fillStyle="#fff";c.fill()}
+    c.restore();text(c,S.tilt+"°",x,y+r-13,11,"#ccc");return}
+  if(key==="engines"){engines(c,s,x,y-3,29);text(c,lit+" / "+s.engines,x,y+37,11,"#ccc");return}
+  text(c,label,x,y-22,10,"#ccc","center",r*1.5);
+  text(c,v.toFixed(key==="alt"||key==="accel"?1:0),x,y+2,28,"#fff","center",r*1.65);
+  text(c,unit.toUpperCase(),x,y+26,11,"#ccc");
+}
+function panel(c,i,x,y,w){
+  const s=S.stages[i],cy=y+108,r=52,pos=[x+w/2-66,x+w/2+66];
+  text(c,s.name,x+w/2,y+24,14,"#fff","center",w-20);
+  s.metrics.forEach((m,j)=>gauge(c,s,m,pos[j],cy,r));
+  const fx=pos[i];arc(c,fx,cy,r+11,s.fuel/100);
+  text(c,"COMB. "+s.fuel.toFixed(0)+"%",fx,y+186,11,"#ccc");
+}
+/* Línea de eventos en arco; cada etiqueta busca un carril libre */
+function timeline(c,x,y,w){
+  const lx=x+8,lw=w-16,at=p=>[lx+lw*p/100,y+84-30*4*(p/100)*(1-p/100)];
+  const path=(end,color)=>{c.beginPath();for(let p=0;p<=end;p+=.5)c.lineTo(...at(p));c.strokeStyle=color;c.lineWidth=2.5;c.stroke()};
+  path(100,"rgba(255,255,255,.25)");path(S.progress,S.visual.accent);
+  const offs=[-22,22,-40,40],last=[-1e9,-1e9,-1e9,-1e9];
+  [...S.events].sort((a,b)=>a.p-b.p).forEach(e=>{
+    const [px,py]=at(e.p),past=e.p<=S.progress,col=past?"#fff":"#8a9096";
+    dot(c,px,py,6.5,"#15181b",col);dot(c,px,py,2,col);
+    c.font='600 12px "Segoe UI",system-ui,sans-serif';
+    const tw=Math.min(c.measureText(e.name).width||0,110),tx=Math.max(x+tw/2,Math.min(x+w-tw/2,px));
+    const lane=last.findIndex(end=>tx-tw/2>end+6);
+    if(lane>=0){last[lane]=tx+tw/2;text(c,e.name,tx,py+offs[lane],12,col,"center",110)}
+  });
+  text(c,"T+ "+clock(S.time),x+w/2,y+150,42,"#fff");
+  text(c,S.mission,x+w/2,y+183,13,"#c4c8cc","center",w);
+}
+function cover(c,im,W,H){const v=S.visual,k=(v.fit==="cover"?Math.max:Math.min)(W/im.width,H/im.height),w=im.width*k,h=im.height*k;c.drawImage(im,(W-w)*v.bgX/100,(H-h)*v.bgY/100,w,h)}
+function draw(cv,W,H){
+  cv.width=W;cv.height=H;const c=cv.getContext("2d"),v=S.visual;
+  const wide=W/H>=1.2,k=wide?Math.min(W/1280,H/720):W/720,w=W/k,h=H/k;c.scale(k,k);
+  c.fillStyle="#0c0e10";c.fillRect(0,0,w,h);
+  if(img.bg)cover(c,img.bg,w,h);else{const g=c.createRadialGradient(w/2,h,0,w/2,h,h);g.addColorStop(0,"#474b50");g.addColorStop(1,"#141618");c.fillStyle=g;c.fillRect(0,0,w,h)}
+  const sh=c.createLinearGradient(0,h-(wide?290:500),0,h);sh.addColorStop(0,"rgba(0,0,0,0)");sh.addColorStop(.5,"rgba(0,0,0,.65)");sh.addColorStop(1,"rgba(0,0,0,.88)");
+  c.fillStyle=sh;c.fillRect(0,0,w,h);
+  text(c,"Simulación · datos no reales",w-16,22,12,"#c4c8cc","right");
+  const py=h-212,top=82,bottom=wide?py-10:py-222,ah=bottom-top,aw=w-24;
+  const im=img.svg,rh=ah*v.size/100,rw=rh*(im?im.width/im.height:.22),t=S.tilt*Math.PI/180;
+  const bw=Math.abs(rw*Math.cos(t))+Math.abs(rh*Math.sin(t)),bh=Math.abs(rw*Math.sin(t))+Math.abs(rh*Math.cos(t)),f=Math.min(1,aw/bw,ah/bh);
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  if(!S.stages.some(s=>s.metrics.includes("traj"))){
+  c.save();c.translate(clamp(w*v.rx/100,12+bw*f/2,w-12-bw*f/2),clamp(top+ah*v.ry/100,top+bh*f/2,bottom-bh*f/2));c.rotate(t);c.scale(f,f);
+  if(im)c.drawImage(im,-rw/2,-rh/2,rw,rh);else{c.setLineDash([8,8]);c.strokeStyle="#65d7ff88";c.strokeRect(-rw/2,-rh/2,rw,rh);text(c,"SVG / PNG",0,0,16,"#9aafc3")}
+  c.restore();}
+  if(wide){const pw=300;panel(c,0,12,py,pw);panel(c,1,w-pw-12,py,pw);timeline(c,pw+22,py,w-2*pw-44)}
+  else{timeline(c,12,py-210,w-24);panel(c,0,12,py,343);panel(c,1,w-355,py,343)}
+}
+function size(){const a=S.visual.aspect;const r=a==="auto"?Math.max(.56,Math.min(2.4,innerWidth/innerHeight)):a.split(":")[0]/a.split(":")[1];return r>=1?[1600,Math.round(1600/r)]:[Math.round(1600*r),1600]}
+function paint(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;draw($("view"),...size())})}
+function toast(m){$("toast").textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").textContent="",4000)}
+
+/* ---------- Editor: se construye una vez; cada control apunta a una ruta del estado ---------- */
+const get=p=>p.split(".").reduce((o,k)=>o[k],S);
+function set(p,v){const k=p.split("."),last=k.pop();k.reduce((o,x)=>o[x],S)[last]=v}
+const opts=o=>Object.entries(o).map(([k,t])=>`<option value="${k}">${t}</option>`).join("");
+const field=(t,h)=>`<label class="f">${t}${h}</label>`;
+const range=(t,p,a,b,step=1)=>field(`${t}: <output data-o="${p}"></output>`,`<input type="range" data-k="${p}" min="${a}" max="${b}" step="${step}">`);
+const select=(t,p,o)=>field(t,`<select data-k="${p}">${opts(o)}</select>`);
+const card=(t,h)=>`<section class="card" data-card="${t}"><h2>${t}</h2>${h}</section>`;
+const names=Object.fromEntries(Object.entries(M).map(([k,v])=>[k,v[0]]));
+function stageCard(i){const p=`stages.${i}.`;return card("Etapa "+(i+1),
+  field("Nombre de la etapa",`<input data-k="${p}name" maxlength="20">`)+
+  select("Indicador A",p+"metrics.0",names)+select("Indicador B",p+"metrics.1",names)+
+  Object.keys(S.stages[i].values).map(k=>field(`${M[k][0]} (${M[k][1]})`,`<input type="number" data-k="${p}values.${k}" min="0" max="${M[k][2]}" step="any">`)).join("")+
+  range("Cantidad de motores",p+"engines",1,33)+
+  select("Distribución",p+"pattern",{octaweb:"Octaweb",concentric:"Anillos concéntricos",grid:"Matriz simétrica"})+
+  `<p>Toca cada motor para encenderlo o apagarlo:</p><div class="motors" data-m="${i}"></div><div class="row"><button data-a="on" data-i="${i}">Encender todos</button><button data-a="off" data-i="${i}">Apagar</button></div>`+
+  range("Combustible %",p+"fuel",0,100,.1)+field("Consumo (% por minuto)",`<input type="number" data-k="${p}burn" min="0" max="600" step="any">`)+
+  `<button data-a="auto" data-i="${i}"></button>`)}
+function build(){
+  $("editor").innerHTML=stageCard(0)+stageCard(1)+card("Misión y fondo",
+    field("Nombre",`<input data-k="mission" maxlength="32">`)+range("Tiempo (s)","time",0,3600)+range("Progreso %","progress",0,100)+
+    select("Proporción","visual.aspect",{"16:9":"16:9","4:3":"4:3","1:1":"1:1","9:16":"9:16",auto:"Flexible"})+
+    select("Ajuste","visual.fit",{cover:"Cover",contain:"Contain"})+range("Fondo horizontal","visual.bgX",0,100)+range("Fondo vertical","visual.bgY",0,100)+`<button data-a="nobg">Quitar fondo</button>`)+
+  card("Cohete",range("Inclinación °","tilt",-90,90)+
+    `<div class="row"><button data-a="left" aria-label="Inclinar a la izquierda">◀</button><button data-a="center">Centrar inclinación</button><button data-a="right" aria-label="Inclinar a la derecha">▶</button></div>`+
+    range("Horizontal %","visual.rx",0,100)+range("Vertical %","visual.ry",0,100)+range("Tamaño %","visual.size",20,100)+`<button data-a="reset">Restablecer posición</button>`)+
+  card("Eventos",`<div id="events"></div><div class="row"><button data-a="add">Agregar evento</button><button data-a="defaults">Restaurar</button></div>`)+
+  card("Exportar",field("Formato",`<select id="type">${opts({png:"PNG",jpeg:"JPG"})}</select>`)+
+    field("Resolución",`<select id="res">${opts({"1920x1080":"1920 × 1080","1280x720":"1280 × 720","2560x1440":"2560 × 1440",preview:"Proporción de la vista previa",custom:"Personalizada"})}</select>`)+
+    field("Ancho personalizado",`<input id="cw" type="number" value="1920" min="320" max="4096">`)+field("Alto personalizado",`<input id="ch" type="number" value="1080" min="320" max="4096">`)+
+    `<div class="row"><button data-a="png">DESCARGAR IMAGEN</button><button data-a="full">Pantalla completa</button></div>`);
+  events();tabs();sync();
+}
+function tab(n){
+  [...$("editor").children].forEach((c,i)=>c.hidden=i!==n);
+  [...$("tabs").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===n));
+}
+function tabs(){
+  $("tabs").innerHTML=[...$("editor").children].map(c=>`<button>${c.dataset.card}</button>`).join("");
+  [...$("tabs").children].forEach((b,i)=>b.onclick=()=>tab(i));tab(0);
+}
+function events(){
+  $("events").innerHTML=S.events.map((e,i)=>`<div class="ev"><input data-k="events.${i}.name" aria-label="Nombre" maxlength="24"><input data-k="events.${i}.time" aria-label="Tiempo" maxlength="12"><button data-a="del" data-i="${i}" aria-label="Eliminar">✕</button><input type="range" data-k="events.${i}.p" min="0" max="100" aria-label="Posición"></div>`).join("");
+}
+function motors(s,i){
+  const el=document.querySelector(`[data-m="${i}"]`);if(!el)return;
+  const key=s.engines+s.pattern;
+  if(el.dataset.key!==key){el.dataset.key=key;const p=layout(s.engines,s.pattern);let min=1;
+    p.forEach((a,j)=>p.slice(j+1).forEach(b=>min=Math.min(min,Math.hypot(a[0]-b[0],a[1]-b[1]))));
+    const d=Math.min(18,40*min);
+    el.innerHTML=p.map(([x,y],n)=>`<button data-a="motor" data-i="${i}" data-n="${n}" aria-label="Motor ${n+1}" style="left:${50+x*(50-d/2)}%;top:${50+y*(50-d/2)}%;width:${d}%;height:${d}%">${n+1}</button>`).join("")}
+  [...el.children].forEach((b,n)=>b.setAttribute("aria-pressed",s.mask[n]))
+}
+function sync(){
+  document.querySelectorAll("[data-k]").forEach(el=>{const v=get(el.dataset.k);if(el!==document.activeElement&&el.value!==String(v))el.value=v});
+  document.querySelectorAll("[data-o]").forEach(el=>el.textContent=Math.round(get(el.dataset.o)*10)/10);
+  S.stages.forEach((s,i)=>{document.querySelector(`[data-a=auto][data-i="${i}"]`).textContent=s.auto?"Pausar consumo (volver a manual)":"Iniciar consumo automático";
+    document.querySelector(`[data-k="stages.${i}.fuel"]`).disabled=s.auto;motors(s,i)});
+  paint();
+}
+$("view").onclick=e=>{const b=$("view").getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+  if(document.body.classList.contains("full")||y<.55||(x>.3&&x<.7))return;
+  const el=document.querySelector(`[data-k="stages.${x<.5?0:1}.name"]`);tab(x<.5?0:1);el.scrollIntoView({behavior:"smooth",block:"center"});el.focus({preventScroll:true})};
+$("editor").addEventListener("input",e=>{const el=e.target,p=el.dataset.k;if(!p)return;
+  let v=el.value;if(el.type==="range"||el.type==="number")v=Math.max(+el.min,Math.min(+el.max,+v||0));
+  set(p,v);
+  sync()});
+$("editor").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,i=+b.dataset.i,s=S.stages[i],v=S.visual;
+  if(a==="on")s.mask.fill(true);
+  if(a==="motor")s.mask[b.dataset.n]=!s.mask[b.dataset.n];
+  if(a==="off")s.mask.fill(false);
+  if(a==="auto")s.auto=!s.auto&&s.fuel>0;
+  if(a==="nobg"){v.bg=img.bg=null;$("bgFile").value=""}
+  if(a==="left")S.tilt=Math.max(-90,S.tilt-5);
+  if(a==="right")S.tilt=Math.min(90,S.tilt+5);
+  if(a==="center")S.tilt=0;
+  if(a==="reset")Object.assign(v,{rx:50,ry:50,size:85});
+  if(a==="add"){if(S.events.length>=12)return toast("Máximo 12 eventos");S.events.push({name:"NUEVO",p:50,time:"T+00:00"});events()}
+  if(a==="del"){S.events.splice(i,1);events()}
+  if(a==="defaults"){S.events=EV();events()}
+  if(a==="png")download();
+  if(a==="full"){document.body.classList.add("full");document.documentElement.requestFullscreen?.().catch(()=>{})}
+  sync()});
+function leave(){document.body.classList.remove("full");if(document.fullscreenElement)document.exitFullscreen()}
+$("back").onclick=leave;addEventListener("keydown",e=>e.key==="Escape"&&leave());
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)leave()});addEventListener("resize",paint);
+
+/* ---------- Archivos ---------- */
+const read=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r[how](f)});
+const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error("No se pudo leer la imagen"));i.src=src});
+async function svgData(f){
+  const d=new DOMParser().parseFromString(await read(f,"readAsText"),"image/svg+xml"),r=d.documentElement;
+  if(r.localName!=="svg"||d.querySelector("parsererror"))throw Error("El SVG está dañado");
+  const vb=(r.getAttribute("viewBox")||"").trim().split(/[\s,]+/).map(Number);
+  let w=vb[2],h=vb[3];if(!(w>0&&h>0)){w=parseFloat(r.getAttribute("width"))||300;h=parseFloat(r.getAttribute("height"))||600;r.setAttribute("viewBox",`0 0 ${w} ${h}`)}
+  r.setAttribute("width",1000*w/Math.max(w,h));r.setAttribute("height",1000*h/Math.max(w,h));
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(r));
+}
+async function upload(input,key){
+  const f=input.files[0];if(!f)return;
+  try{if(f.size>15e6)throw Error("El archivo supera 15 MB");
+    if(key==="bg"&&!/^image\/(png|jpeg|webp)$/.test(f.type))throw Error("Usa JPG, PNG o WebP");
+    const src=key==="svg"&&f.type!=="image/png"?await svgData(f):await read(f,"readAsDataURL");img[key]=await load(src);S.visual[key]=src;paint()}
+  catch(e){toast(e.message)}input.value="";
+}
+$("bgFile").onchange=e=>upload(e.target,"bg");$("svgFile").onchange=e=>upload(e.target,"svg");
+function file(blob,name){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([blob],{type:"application/octet-stream"}));
+  a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+function download(){
+  const r=$("res").value;let [w,h]=r==="custom"?[+$("cw").value,+$("ch").value]:r==="preview"?size():r.split("x").map(Number);
+  if(!(w>=320&&h>=320&&w<=4096&&h<=4096))return toast("Usa medidas entre 320 y 4096");
+  const cv=document.createElement("canvas"),t=$("type").value;draw(cv,w,h);
+  try{const bin=atob(cv.toDataURL("image/"+t,.94).split(",")[1]); /* síncrono: conserva el toque en iPhone */
+    file(new Blob([Uint8Array.from(bin,x=>x.charCodeAt(0))]),`falcon9_${w}x${h}.${t==="png"?"png":"jpg"}`);toast("Descarga iniciada")}
+  catch{toast("No se pudo exportar la imagen")}
+}
+$("save").onclick=()=>{const b=new Blob([JSON.stringify({version:3,...S})],{type:"application/json"});file(b,"falcon9_proyecto.json");toast(`Proyecto guardado (${(b.size/1e6).toFixed(1)} MB)`)};
+
+/* Importación: copia solo campos conocidos y con límites sobre los valores por defecto */
+function clean(d){
+  if(!d||![2,3].includes(d.version)||!Array.isArray(d.stages)||d.stages.length!==2||!Array.isArray(d.events))throw Error();
+  const n=(x,a,b,def)=>Number.isFinite(+x)&&x!==null&&x!==""?Math.max(a,Math.min(b,+x)):def,one=(x,list,def)=>list.includes(x)?x:def;
+  const o=defaults(),v=d.visual||{},q=o.visual;
+  o.mission=String(d.mission??o.mission).slice(0,32);o.time=n(d.time,0,3600,o.time);o.progress=n(d.progress,0,100,o.progress);o.tilt=n(d.tilt,-90,90,0);
+  o.events=d.events.slice(0,12).map(e=>({name:String(e?.name??"").slice(0,24),time:String(e?.time??"").slice(0,12),p:n(e?.p,0,100,50)}));
+  o.stages.forEach((s,i)=>{const x=d.stages[i]||{};s.name=String(x.name??s.name).slice(0,20);
+    s.engines=Math.round(n(x.engines,1,33,s.engines));s.mask=s.mask.map((_,j)=>x.on===false?false:Array.isArray(x.mask)?x.mask[j]!==false:j<n(x.lit,0,33,33));
+    s.pattern=one(x.pattern,["octaweb","concentric","grid"],s.pattern);s.fuel=n(x.fuel,0,100,s.fuel);s.burn=n(x.burn,0,600,s.burn);
+    s.metrics=s.metrics.map((m,j)=>one(x.metrics?.[j],Object.keys(M),m));
+    for(const k in s.values)s.values[k]=n(x.values?.[k],0,M[k][2],s.values[k])});
+  const a=String(v.aspect??"").replace(/ /g,"").replace("/",":");q.aspect=one(a,["16:9","4:3","1:1","9:16","auto"],q.aspect);
+  q.fit=one(v.fit??v.bgFit,["cover","contain"],q.fit);for(const k of["bgX","bgY","rx","ry"])q[k]=n(v[k],0,100,50);
+  q.ry=n(v.ry,0,100,50);q.size=n(v.size,20,100,85);
+  for(const k of["bg","svg"])if(typeof v[k]==="string"&&(k==="bg"?/^data:image\/(png|jpeg|webp)[;,]/:/^data:image\/(svg\+xml|png)[;,]/).test(v[k]))q[k]=v[k];
+  return o;
+}
+$("jsonFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const o=clean(JSON.parse(await read(f,"readAsText"))),next={};
+    for(const k of["bg","svg"])next[k]=o.visual[k]?await load(o.visual[k]):null;
+    S=o;img=next;events();sync();toast("Proyecto cargado")}
+  catch{toast("Archivo dañado o no compatible. No se cambió nada.")}e.target.value=""};
+
+/* Consumo automático independiente, según el tiempo real transcurrido */
+let last=performance.now();
+setInterval(()=>{const now=performance.now(),min=(now-last)/60000;last=now;let changed=false;
+  S.stages.forEach(s=>{if(!s.auto)return;s.fuel=Math.max(0,s.fuel-s.burn*min);if(!s.fuel)s.auto=false;changed=true});
+  if(changed)sync()},200);
+build();
+</script></body></html>
