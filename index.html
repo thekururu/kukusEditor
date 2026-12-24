@@ -147,7 +147,7 @@ function draw(cv,W,H){
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   if(!S.stages.some(s=>s.metrics.includes("traj"))){
   c.save();c.translate(clamp(w*v.rx/100,12+bw*f/2,w-12-bw*f/2),clamp(top+ah*v.ry/100,top+bh*f/2,bottom-bh*f/2));c.rotate(t);c.scale(f,f);
-  if(im)c.drawImage(im,-rw/2,-rh/2,rw,rh);else{c.setLineDash([8,8]);c.strokeStyle="#65d7ff88";c.strokeRect(-rw/2,-rh/2,rw,rh);text(c,"SVG / PNG",0,0,16,"#9aafc3")}
+  if(im)c.drawImage(im,-rw/2,-rh/2,rw,rh);else{c.setLineDash([8,8]);c.strokeStyle="#65d7ff88";c.strokeRect(-rw/2,-rh/2,rw,rh);text(c,".",0,0,16,"#9aafc3")}
   c.restore();}
   if(wide){const pw=300;panel(c,0,12,py,pw);panel(c,1,w-pw-12,py,pw);timeline(c,pw+22,py,w-2*pw-44)}
   else{timeline(c,12,py-210,w-24);panel(c,0,12,py,343);panel(c,1,w-355,py,343)}
