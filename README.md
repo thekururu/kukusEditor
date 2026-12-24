@@ -3,7 +3,7 @@
 Panel visual de telemetría. Los datos son simulados: no se reales
 
 ## Cómo abrirlo
-Abre `https://thekururu.github.io/Telemetria-facilita-/` en un navegador. La vista previa de arriba cambia en vivo.
+Abre `https://thekururu.github.io/kukusEditor/` en un navegador. La vista previa de arriba cambia en vivo.
 
 ## Botones de arriba
 - **Fondo:** carga una imagen JPG, PNG o WebP.
